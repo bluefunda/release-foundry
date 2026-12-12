@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.9.0](https://github.com/bluefunda/release-foundry/compare/v1.8.8...v1.9.0) (2026-12-12)
+
+
+### Features
+
+* forward the shared workflows to bluefunda/.github ([#94](https://github.com/bluefunda/release-foundry/issues/94)) ([12a43bf](https://github.com/bluefunda/release-foundry/commit/12a43bf8d88d4a9b346c1aed11216d800c63b919))
+
 ## [1.8.8](https://github.com/bluefunda/release-foundry/compare/v1.8.7...v1.8.8) (2026-11-10)
 
 
