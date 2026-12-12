@@ -33,7 +33,7 @@ on:
       golangci-lint-version:
         required: false
         type: string
-        default: 'v2.11.4'
+        default: v2.15.0 # bluefunda/.github's default: v2.11.4 can't lint with the org's Go 1.27 pin
       run-codecov:
         required: false
         type: boolean
