@@ -1,51 +1,21 @@
 # AGENTS.md
 
-This is `release-foundry` — it provides two things for repos in the
-`bluefunda` org:
+This is `release-foundry`: a Go binary (`cmd/release-foundry/`) that collects
+merged PRs from one or more GitHub repositories (single repo, list via config
+file, or discovered by topic), filters by label, and renders structured JSON +
+Markdown: GitHub release bodies (used by the org's `github-release-notes`
+workflow) and a feed for LLM-written social media content.
 
-1. **Reusable GitHub Actions workflows** — any repo calls these from its own
-   `workflow.yml` to build and publish a multi-arch Docker image to
-   `ghcr.io/bluefunda/<repo>`, run Go CI, enforce Conventional Commits,
-   manage releases via Release Please, and more.
+**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
+this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
+`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
+to them, kept so existing callers keep working; they keep release-foundry's
+inputs and defaults and are removed once no repo calls them
+([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
+Don't add workflow logic here.
 
-2. **A Go binary** (`cmd/release-foundry/`) — collects merged PRs from one or
-   more GitHub repositories (single repo, list via config file, or discovered
-   by topic), filters by label, and renders structured JSON + Markdown files
-   ready to feed to an LLM for social media content (LinkedIn posts, tweet
-   threads, blog intros, newsletters).
-
-## Function 1 — Docker build framework (reusable workflows)
-
-Repos call `docker-deploy.yml` from `bluefunda/release-foundry` to build and
-push a multi-arch image (`linux/amd64` + `linux/arm64`) to GHCR:
-
-```yaml
-# In your repo's .github/workflows/workflow.yml
-deploy:
-  needs: release-please
-  if: needs.release-please.outputs.release_created == 'true'
-  uses: bluefunda/release-foundry/.github/workflows/docker-deploy.yml@main
-  with:
-    tag: ${{ needs.release-please.outputs.tag_name }}
-  secrets:
-    GH_PAT: ${{ secrets.GH_PAT }}   # only needed for private Go module deps
-```
-
-The image is published as `ghcr.io/bluefunda/<repo>:<tag>` and
-`ghcr.io/bluefunda/<repo>:latest`.
-
-### Available reusable workflows
-
-| Workflow | Purpose |
-|---|---|
-| `docker-deploy.yml` | Multi-arch Docker build + push to GHCR |
-| `go-ci.yml` | Build, test (race detector), lint |
-| `go-binary-release.yml` | GoReleaser binary release |
-| `release-please.yml` | Automated versioning + CHANGELOG |
-| `github-release-notes.yml` | Populate GitHub release body |
-| `pr-title-check.yml` | Conventional Commits enforcement |
-
-## Function 2 — PR feed binary (social media content)
+## The PR feed binary
 
 ### Running the binary
 
@@ -112,7 +82,7 @@ Release created → github-release-notes.yml → binary runs → GitHub release 
 - Conventional Commits for all commit messages and PR titles (`feat:`, `fix:`, `chore:`, etc.)
 - Release Please manages versioning and CHANGELOG — do not manually edit CHANGELOG.md
 - `repos.yml` (gitignored) configures multi-repo batch runs; `repos.example.yml` is the committed template
-- All workflows default to `ubuntu-latest`; override with the `runner` input if needed
+- Reusable workflows belong in `bluefunda/.github`; the forwarders here only pass through to it
 - Use `/go-review` to run a full idiomatic Go audit of this repo
 
 ## CI

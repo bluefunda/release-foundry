@@ -56,7 +56,7 @@ The `go-binary-release.yml` workflow already accepts `HOMEBREW_TAP_TOKEN`:
 
 ```yaml
 goreleaser:
-  uses: <org>/release-foundry/.github/workflows/go-binary-release.yml@main
+  uses: <org>/.github/.github/workflows/go-binary-release.yml@main
   secrets:
     HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 ```

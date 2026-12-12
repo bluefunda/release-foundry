@@ -1,5 +1,12 @@
 name: Release Please
 
+# Forwarder. This workflow lives in bluefunda/.github: use
+#   uses: bluefunda/.github/.github/workflows/release-please.yml@main
+# This copy keeps release-foundry's inputs, defaults and behavior so existing
+# callers keep working unchanged, and passes everything through to the org
+# workflow (version pins, Dockerfile check, ...). Removed once no repo calls it
+# (bluefunda/.github#32).
+
 on:
   workflow_call:
     inputs:
@@ -20,48 +27,17 @@ on:
     outputs:
       release_created:
         description: 'Whether a release was created'
-        value: ${{ jobs.release-please.outputs.release_created }}
+        value: ${{ jobs.forward.outputs.release_created }}
       tag_name:
         description: 'The tag name of the release'
-        value: ${{ jobs.release-please.outputs.tag_name }}
+        value: ${{ jobs.forward.outputs.tag_name }}
 
 jobs:
-  release-please:
-    runs-on: ${{ inputs.runner || (github.event.repository.private && 'self-hosted') || 'ubuntu-latest' }}
-    permissions:
-      contents: write
-      pull-requests: write
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-    steps:
-      - uses: googleapis/release-please-action@v4.1.3
-        id: release
-        with:
-          release-type: ${{ inputs.release-type }}
-          token: ${{ secrets.GH_PAT || github.token }}
-
-      - name: Auto-approve and merge release-please PR
-        if: ${{ steps.release.outputs.pr != '' }}
-        env:
-          # github.token (github-actions[bot]) approves the PR created by GH_PAT (devops-bda)
-          # — different actors, so GitHub allows the approval.
-          GH_TOKEN: ${{ github.token }}
-          # Pass the release-please PR JSON and merge token through the environment
-          # rather than inlining ${{ }} into the script. The PR body can contain
-          # apostrophes/parens (e.g. a commit like "don't 400 (#132)") that would
-          # otherwise break out of the shell quoting — GitHub's own guidance is to
-          # never interpolate expression values directly into run: scripts.
-          RELEASE_PR: ${{ steps.release.outputs.pr }}
-          MERGE_TOKEN: ${{ secrets.GH_PAT || github.token }}
-        run: |
-          PR_NUMBER=$(printf '%s' "$RELEASE_PR" | jq -r '.number // empty')
-          [ -z "$PR_NUMBER" ] && exit 0
-          echo "Auto-approving release-please PR #${PR_NUMBER}"
-          gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --approve --body "Auto-approved by CI — release-please version bump, no functional changes."
-          echo "Enabling auto-merge on PR #${PR_NUMBER}"
-          GH_TOKEN="$MERGE_TOKEN" \
-            gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --auto
+  forward:
+    uses: bluefunda/.github/.github/workflows/release-please.yml@main
+    with:
+      release-type: ${{ inputs.release-type }}
+      runner: ${{ inputs.runner }}
+      auto-merge: true
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}

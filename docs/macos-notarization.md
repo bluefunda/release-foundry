@@ -54,7 +54,9 @@ Add these secrets to each repo that uses `go-binary-release.yml`:
 
 ```yaml
 goreleaser:
-  uses: <org>/release-foundry/.github/workflows/go-binary-release.yml@main
+  uses: <org>/.github/.github/workflows/go-binary-release.yml@main
+  with:
+    goreleaser-runner: macos-latest # codesign and notarization need macOS
   secrets:
     GH_PAT: ${{ secrets.GH_PAT }}
     HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -86,4 +88,4 @@ homebrew_casks:
     disable_quarantine: true
 ```
 
-> **Note:** `go-binary-release.yml` runs on `macos-latest` because `codesign` is macOS-only. This adds ~3-4 minutes to release builds.
+> **Note:** set `goreleaser-runner: macos-latest`, as above: `codesign` is macOS-only. This adds ~3-4 minutes to release builds. (release-foundry's forwarder for existing callers passes it for you.)
