@@ -1,29 +1,25 @@
 # release-foundry
 
-release-foundry provides two things:
+release-foundry is a Go binary that collects merged pull requests from one or
+more GitHub repositories, filters by label, and renders structured output
+(JSON + Markdown): GitHub release bodies, and a feed an LLM turns into social
+media posts, blog intros and newsletter copy. The org's `github-release-notes`
+workflow runs it after every release.
 
-1. **Reusable GitHub Actions workflows** — a workflow library that any repo can
-   call to build and publish a multi-arch Docker image to
-   `ghcr.io/bluefunda/<repo>`, run CI, enforce Conventional Commits, manage
-   releases, and more.
-
-2. **A Go binary** — collects merged pull requests from one or more GitHub
-   repositories, filters by label, and renders structured output (JSON + Markdown)
-   ready to feed to an LLM to produce social media posts, blog intros, and
-   newsletter copy.
+**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
+this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
+`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
+to them, kept so existing callers keep working; they keep release-foundry's
+inputs and defaults and are removed once no repo calls them
+([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
+Don't add workflow logic here.
 
 ---
 
 ## What it does
 
-### 1. Docker image builds (reusable workflows)
-
-Repos in the `bluefunda` org call release-foundry's reusable workflows from their
-own `workflow.yml` files. The `docker-deploy.yml` workflow handles the full
-multi-arch build and push to `ghcr.io/bluefunda/<repo>` — no per-repo
-Dockerfile boilerplate required beyond the Dockerfile itself.
-
-### 2. PR feed for social media content (binary)
+### PR feed for social media content
 
 After a release, the `release-foundry` binary collects merged PRs, filters them
 by label, and writes structured JSON and Markdown files. Feed those files to an
@@ -217,136 +213,14 @@ Tips:
 
 ## Reusable GitHub Actions workflows
 
-release-foundry ships generic, reusable workflows for Go projects.
-
-### `go-ci.yml` — Build, test, lint
-
-```yaml
-# .github/workflows/ci.yml
-on: [pull_request, push]
-jobs:
-  ci:
-    uses: bluefunda/release-foundry/.github/workflows/go-ci.yml@main
-```
-
-Inputs: `go-version`, `build-command`, `test-command`, `golangci-lint-version`,
-`run-codecov`, `runner`.
-
-### `go-binary-release.yml` — GoReleaser binary release
-
-```yaml
-goreleaser:
-  needs: release-please
-  if: needs.release-please.outputs.release_created == 'true'
-  permissions:
-    contents: write # upload GoReleaser archives/checksums to the GitHub release
-    id-token: write # only needed if your .goreleaser.yml uses a signs: pipe
-  uses: bluefunda/release-foundry/.github/workflows/go-binary-release.yml@main
-  with:
-    tag: ${{ needs.release-please.outputs.tag_name }}
-  secrets:
-    GH_PAT: ${{ secrets.GH_PAT }}
-    HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-```
-
-Supports macOS code signing and notarization. See [docs/macos-notarization.md](docs/macos-notarization.md).
-
-`syft` and `cosign` (pinned to v2.6.4) are installed on the runner, so a
-consuming repo's `.goreleaser.yml` can opt in to SBOM generation and artifact
-signing without any change to this workflow:
-
-```yaml
-sboms:
-  - artifacts: archive
-
-signs:
-  - cmd: cosign
-    certificate: "${artifact}.pem"
-    args:
-      - sign-blob
-      - "--yes"
-      - "--output-signature=${signature}"
-      - "--output-certificate=${certificate}"
-      - "${artifact}"
-    artifacts: checksum
-    output: true
-```
-
-Keyless signing needs the caller's job to grant `permissions: id-token:
-write` (shown above) — without it, cosign fails to mint a Sigstore/Fulcio
-OIDC token. Repos that don't declare a `signs:`/`sboms:` pipe are unaffected;
-installing the tools is a no-op unless your config references them.
-
-**Note:** cosign is intentionally pinned to v2.6.4, not latest. Cosign v3
-replaced the classic `--output-signature`/`--output-certificate` flags
-GoReleaser's `signs:` pipe emits with a new `--bundle` format, which breaks
-signing under v3.
-
-### `release-please.yml` — Automated versioning and CHANGELOG
-
-```yaml
-release-please:
-  uses: bluefunda/release-foundry/.github/workflows/release-please.yml@main
-  secrets:
-    GH_PAT: ${{ secrets.GH_PAT }}
-```
-
-Outputs: `release_created`, `tag_name`.
-
-### `github-release-notes.yml` — Populate GitHub release body
-
-```yaml
-release-notes:
-  needs: release-please
-  if: needs.release-please.outputs.release_created == 'true'
-  uses: bluefunda/release-foundry/.github/workflows/github-release-notes.yml@main
-  with:
-    tag: ${{ needs.release-please.outputs.tag_name }}
-    release-foundry-repo: bluefunda/release-foundry
-  secrets:
-    GH_PAT: ${{ secrets.GH_PAT }}
-```
-
-### `docker-deploy.yml` — Multi-arch Docker build + GHCR push
-
-Builds a `linux/amd64` + `linux/arm64` image and pushes to
-`ghcr.io/<org>/<repo>:<tag>` and `ghcr.io/<org>/<repo>:latest`.
-
-```yaml
-deploy:
-  needs: release-please
-  if: needs.release-please.outputs.release_created == 'true'
-  uses: bluefunda/release-foundry/.github/workflows/docker-deploy.yml@main
-  with:
-    tag: ${{ needs.release-please.outputs.tag_name }}
-  secrets:
-    GH_PAT: ${{ secrets.GH_PAT }}   # only needed for private Go module dependencies
-```
-
-Inputs: `tag` (required), `image-name` (defaults to repo name), `build-args`,
-`context` (defaults to `.`), `file` (defaults to `<context>/Dockerfile`),
-`platforms`, `runner`.
-
-A repo that ships more than one image calls the workflow once per image with
-its own `image-name` and `file`:
-
-```yaml
-docker-abaper:
-  uses: bluefunda/release-foundry/.github/workflows/docker-deploy.yml@main
-  with:
-    tag: ${{ needs.release.outputs.tag_name }}
-    image-name: abaper
-    file: abaper/Dockerfile
-```
-
-### `pr-title-check.yml` — Conventional Commits enforcement
-
-```yaml
-pr-title:
-  uses: bluefunda/release-foundry/.github/workflows/pr-title-check.yml@main
-```
-
----
+**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
+this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
+`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
+to them, kept so existing callers keep working; they keep release-foundry's
+inputs and defaults and are removed once no repo calls them
+([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
+Don't add workflow logic here.
 
 ## Renderer architecture
 

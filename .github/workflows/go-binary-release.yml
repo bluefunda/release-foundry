@@ -1,5 +1,12 @@
 name: Go Binary Release
 
+# Forwarder. This workflow lives in bluefunda/.github: use
+#   uses: bluefunda/.github/.github/workflows/go-binary-release.yml@main
+# This copy keeps release-foundry's inputs, defaults and behavior so existing
+# callers keep working unchanged, and passes everything through to the org
+# workflow (version pins, Dockerfile check, ...). Removed once no repo calls it
+# (bluefunda/.github#32).
+
 on:
   workflow_call:
     inputs:
@@ -24,8 +31,8 @@ on:
         default: 'go test -race -count=1 ./...'
       goprivate:
         description: >
-          GOPRIVATE value for private module access.
-          Leave empty for public/OSS repos that have no private dependencies.
+          GOPRIVATE value for private module access. Leave empty for public/OSS repos that have no private dependencies.
+
         required: false
         type: string
         default: ''
@@ -53,86 +60,20 @@ on:
         required: false
 
 jobs:
-  test:
-    name: Test
-    runs-on: ${{ github.event.repository.private && 'self-hosted' || 'ubuntu-latest' }}
-    env:
-      GOPRIVATE: ${{ inputs.goprivate }}
-    steps:
-      - name: Configure Git for private modules
-        if: inputs.goprivate != ''
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-        run: |
-          if [ -n "$GH_PAT" ]; then
-            git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
-          fi
-
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ inputs.tag }}
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - run: ${{ inputs.test-command }}
-
-  goreleaser:
-    needs: test
-    runs-on: macos-latest
-    permissions:
-      contents: write
-      id-token: write # mints the OIDC token cosign uses for keyless (Sigstore/Fulcio) signing
-    env:
-      GOPRIVATE: ${{ inputs.goprivate }}
-    steps:
-      - name: Configure Git for private modules
-        if: inputs.goprivate != ''
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
-        run: |
-          if [ -n "$GH_PAT" ]; then
-            git config --global url."https://x-access-token:${GH_PAT}@github.com/".insteadOf "https://github.com/"
-          fi
-
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          ref: ${{ inputs.tag }}
-
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      # Installed so a repo's .goreleaser.yml can opt in to the sboms and
-      # signs pipes. Installing them is a no-op for repos whose config
-      # doesn't reference syft/cosign — GoReleaser only invokes tools its
-      # pipes name.
-      - name: Install syft (GoReleaser SBOM pipe)
-        uses: anchore/sbom-action/download-syft@v0
-
-      - name: Install cosign (GoReleaser signing pipe)
-        uses: sigstore/cosign-installer@v3
-        with:
-          # Pinned to the last v2.x release: cosign v3 dropped the classic
-          # --output-signature/--output-certificate flags GoReleaser's signs:
-          # pipe emits (replaced by a --bundle format), which breaks signing.
-          cosign-release: "v2.6.4"
-
-      - name: Run GoReleaser
-        uses: goreleaser/goreleaser-action@v6
-        with:
-          version: ${{ inputs.goreleaser-version }}
-          args: ${{ inputs.goreleaser-args }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
-          NOTARIZATION_ISSUER_ID: ${{ secrets.NOTARIZATION_ISSUER_ID }}
-          NOTARIZATION_KEY_ID: ${{ secrets.NOTARIZATION_KEY_ID }}
-          NOTARIZATION_KEY: ${{ secrets.NOTARIZATION_KEY }}
+  forward:
+    uses: bluefunda/.github/.github/workflows/go-binary-release.yml@main
+    with:
+      tag: ${{ inputs.tag }}
+      goreleaser-version: ${{ inputs.goreleaser-version }}
+      goreleaser-args: ${{ inputs.goreleaser-args }}
+      test-command: ${{ inputs.test-command }}
+      goprivate: ${{ inputs.goprivate }}
+      goreleaser-runner: macos-latest
+    secrets:
+      GH_PAT: ${{ secrets.GH_PAT }}
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+      NOTARIZATION_ISSUER_ID: ${{ secrets.NOTARIZATION_ISSUER_ID }}
+      NOTARIZATION_KEY_ID: ${{ secrets.NOTARIZATION_KEY_ID }}
+      NOTARIZATION_KEY: ${{ secrets.NOTARIZATION_KEY }}
