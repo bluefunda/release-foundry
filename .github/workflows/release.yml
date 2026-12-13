@@ -6,16 +6,19 @@ on:
 
 jobs:
   release-please:
-    uses: ./.github/workflows/release-please.yml
+    uses: bluefunda/.github/.github/workflows/release-please.yml@main
+    with:
+      auto-merge: true
     secrets:
       GH_PAT: ${{ secrets.GH_PAT }}
 
   goreleaser:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
-    uses: ./.github/workflows/go-binary-release.yml
+    uses: bluefunda/.github/.github/workflows/go-binary-release.yml@main
     with:
       tag: ${{ needs.release-please.outputs.tag_name }}
+      goreleaser-runner: macos-latest # codesign and notarization need macOS
     secrets:
       GH_PAT: ${{ secrets.GH_PAT }}
       HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

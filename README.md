@@ -6,14 +6,11 @@ more GitHub repositories, filters by label, and renders structured output
 media posts, blog intros and newsletter copy. The org's `github-release-notes`
 workflow runs it after every release.
 
-**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
-(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
-this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
-`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
-to them, kept so existing callers keep working; they keep release-foundry's
-inputs and defaults and are removed once no repo calls them
-([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
-Don't add workflow logic here.
+**Reusable GitHub Actions workflows live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). release-foundry
+no longer has copies of them ([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32));
+its own CI and release call `.github`'s like every other repo. Don't add
+workflow logic here.
 
 ---
 
@@ -213,14 +210,11 @@ Tips:
 
 ## Reusable GitHub Actions workflows
 
-**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
-(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
-this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
-`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
-to them, kept so existing callers keep working; they keep release-foundry's
-inputs and defaults and are removed once no repo calls them
-([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
-Don't add workflow logic here.
+**Reusable GitHub Actions workflows live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). release-foundry
+no longer has copies of them ([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32));
+its own CI and release call `.github`'s like every other repo. Don't add
+workflow logic here.
 
 ## Renderer architecture
 
