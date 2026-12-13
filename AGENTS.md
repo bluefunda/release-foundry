@@ -6,14 +6,11 @@ file, or discovered by topic), filters by label, and renders structured JSON +
 Markdown: GitHub release bodies (used by the org's `github-release-notes`
 workflow) and a feed for LLM-written social media content.
 
-**Reusable GitHub Actions workflows now live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
-(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). The copies in
-this repo's `.github/workflows/` (`go-ci`, `go-binary-release`,
-`release-please`, `docker-deploy`, `github-release-notes`) are thin forwarders
-to them, kept so existing callers keep working; they keep release-foundry's
-inputs and defaults and are removed once no repo calls them
-([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32)).
-Don't add workflow logic here.
+**Reusable GitHub Actions workflows live in [`bluefunda/.github`](https://github.com/bluefunda/.github)**
+(`uses: bluefunda/.github/.github/workflows/<name>.yml@main`). release-foundry
+no longer has copies of them ([bluefunda/.github#32](https://github.com/bluefunda/.github/issues/32));
+its own CI and release call `.github`'s like every other repo. Don't add
+workflow logic here.
 
 ## The PR feed binary
 
@@ -82,7 +79,7 @@ Release created → github-release-notes.yml → binary runs → GitHub release 
 - Conventional Commits for all commit messages and PR titles (`feat:`, `fix:`, `chore:`, etc.)
 - Release Please manages versioning and CHANGELOG — do not manually edit CHANGELOG.md
 - `repos.yml` (gitignored) configures multi-repo batch runs; `repos.example.yml` is the committed template
-- Reusable workflows belong in `bluefunda/.github`; the forwarders here only pass through to it
+- Reusable workflows belong in `bluefunda/.github`; this repo has none of its own
 - Use `/go-review` to run a full idiomatic Go audit of this repo
 
 ## CI

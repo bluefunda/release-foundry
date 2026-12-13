@@ -88,4 +88,4 @@ homebrew_casks:
     disable_quarantine: true
 ```
 
-> **Note:** set `goreleaser-runner: macos-latest`, as above: `codesign` is macOS-only. This adds ~3-4 minutes to release builds. (release-foundry's forwarder for existing callers passes it for you.)
+> **Note:** set `goreleaser-runner: macos-latest`, as above: `codesign` is macOS-only. This adds ~3-4 minutes to release builds.
